@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Model artifacts (large / regenerable — do not commit)
+models/*
+!models/.gitkeep
+
+# Scorer output
+scorer_results/
+
+# OS
+.DS_Store
+
+# data/raw/ IS committed on purpose: files are small (~7MB total) and
+# non-sensitive, so cloning the repo gives a fully reproducible pipeline
+# with no manual file-hunting. Only generated/intermediate data is ignored.
+data/processed/*
+!data/processed/.gitkeep

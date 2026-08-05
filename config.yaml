@@ -1,0 +1,23 @@
+# Central configuration for the freight rate pipeline.
+# Nothing that affects reproducibility should be hardcoded in src/ or scripts/ —
+# it belongs here instead.
+
+seed: 42
+
+paths:
+  train_test: "data/raw/train-test.csv"
+  validation: "data/raw/validation.csv"
+  validation_predictions_template: "data/raw/validation-predictions-template.csv"
+  december_chart_inputs: "data/raw/december-chart-inputs.csv"
+  model_dir: "models"
+  reports_dir: "reports"
+
+# Validation strategy: TO BE FINALIZED in Milestone 3.
+# validation.csv covers 2025-11-01 -> 2025-12-31, strictly after train-test.csv
+# (2025-01-01 -> 2025-10-31), so our internal dev split must respect time order
+# rather than being drawn at random. Placeholder below, will fill in deliberately.
+split:
+  method: null        # e.g. "time_based"
+  cutoff_date: null   # e.g. "2025-09-01"
+
+target: "posted_rate"

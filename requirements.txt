@@ -1,0 +1,20 @@
+# Core (versions kept compatible with the scorer's own requirements.txt)
+numpy>=1.26,<3
+pandas>=2.0,<3
+matplotlib>=3.8,<4
+
+# Modeling
+scikit-learn>=1.4,<2
+lightgbm>=4.3,<5
+xgboost>=2.0,<3
+
+# Config / utilities
+pyyaml>=6.0,<7
+joblib>=1.3,<2
+
+# EDA / notebooks
+seaborn>=0.13,<1
+jupyter>=1.0,<2
+
+# Testing
+pytest>=8.0,<9
