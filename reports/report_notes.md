@@ -3,7 +3,8 @@
 Findings that must reach the written report (Milestone 9). Collected as they emerge so the
 report is assembled from evidence rather than reconstructed from memory at the end.
 
-Last updated: end of EDA Group D (Milestone 2).
+**EDA findings frozen at the end of Milestone 2.** Notes from Milestones 3–5 are appended as they
+arise; the N1–N21 findings below are settled unless a model result contradicts one.
 
 ---
 
@@ -112,7 +113,13 @@ uncorrelated monthly incidence (r = -0.023) and a lane overlap of 62 that sits i
 permutation null of 55.5 ± 6.3 (p = 0.171). Reported as *not established*, not *ruled out*. The
 unseen cities are a different phenomenon entirely.
 
-## N10 — The December scenario is feature-constrained by design
+## N10 — The December scenario is feature-constrained by design *(superseded in part by N15)*
+
+> **Update:** the conclusion below — that a second restricted model would be required — was
+> overturned in Group D. `quote_signal` is rejected outright and `market_index` is recoverable by
+> date lookup, so one model serves both outputs. The framing is kept because the *constraint* is
+> real and belongs in the report; only the resolution changed. See N15.
+
 
 `december-chart-inputs.csv` supplies six inputs; seven columns from the training schema are
 absent, including `market_index` and `quote_signal`. `score.py` enforces the column list, so the
@@ -232,6 +239,99 @@ Useful table for the feature-engineering section:
 29% of the distance-adjusted variation remains unexplained, against a floor set by the 1.41%
 contamination plus whatever genuine pricing noise exists — day-of-week, seasonality and lane
 effects are still to be accounted for.
+
+## N17 — Geography: cities, not lanes, and the effect is regional
+
+Measured on the structural residual (equipment, weight and `market_index` removed; sd 4.0%).
+
+Origin and destination price levels span about ±3% and are extraordinarily stable — estimated on
+the first and second halves of the year they agree at **r = 0.990**, against a shuffled-label null
+whose 97.5th percentile is 0.278. The two city effects explain **37.1%** of the residual variance.
+
+Lanes are the wrong unit. Of 4,013 lanes the median carries 10 loads and only 67 have 30 or more.
+After removing both city effects, lane leftovers are 2.14× noise — real, but worth ~1.4% against
+1.7% for a single city effect, estimated from ten observations rather than a thousand. Direction can
+be ignored entirely: a lane correlates 0.839 with its reverse, mean gap 1.25% against a 2.89%
+spread. Worth remarking on in the report, since a real freight market would show a
+headhaul/backhaul asymmetry and this one does not.
+
+The cold-start angle is the nicest part: origin price level correlates **-0.858 with latitude**
+(southern expensive, northern cheap), so latitude alone captures roughly three quarters of the
+city-effect variance. The eight unseen cities still carry coordinates, so the 12.06% of the
+prediction set that no city encoding can reach gets a principled regional fallback. State it as
+**partial mitigation**, not a solution: the remaining quarter of the variance is exactly the
+city-specific part, and how well the fallback actually prices unseen cities is settled by the
+Milestone 5 masking check.
+
+## N18 — The quarter-end effect, and how it was nearly wrong twice
+
+A good "how the analysis was actually done" story for the report.
+
+The pattern first appeared in Group C as a Flatbed *premium over Dry Van* spiking in March, June and
+September. Two problems had to be cleared before it could be believed. It was measured as a premium,
+which is blind to the baseline moving — and the December scenario is Dry Van, so the baseline is
+what matters. And the quarter-end months {3, 6, 9} are a strict subset of the `quote_signal` mirror
+months {1, 2, 3, 6, 9}, so a generator artifact could have masqueraded as seasonality. A third
+problem then appeared: it was confounded with a time trend, since January and February were the
+comparison group and are the earliest months in a rising series.
+
+Fitting trend and quarter-end together separates them cleanly: quarter-end **+1.98%** overall
+(t = 57.1), **+1.17% for Dry Van** (t = 26.1), Flatbed +3.84%, Reefer +2.44%. The neighbour
+comparison, which cancels a slow trend by construction, agrees: March +1.88%, June +2.30%,
+September +1.83%. And it is the third month of a quarter specifically — month-of-quarter effects
+are -0.53%, -0.95%, +1.65%. January and February show no lift, which rules out the regime confound.
+
+**December is a quarter-end month**, so omitting this feature would print a chart ~1.2% low.
+
+## N19 — What actually shapes the December chart
+
+Worth a short section, since the chart is a graded deliverable and its shape needs an explanation
+rather than an assertion. The route, equipment and weight are fixed, so only date effects move it:
+
+- **The weekly oscillation is `market_index`, not day-of-week pricing.** The index swings ±12.9%
+  across December (0.831 to 1.045, trough Sunday/Monday, peak Thursday). The day-of-week effect on
+  price, once the index is removed, is -0.19% to +0.24% — nothing. The ±7-day peaks in the
+  lead/lag analysis were the index's own cycle.
+- **The level carries a +1.17% quarter-end lift** (Dry Van).
+- **And an unexplained upward drift of +0.60% per 30 days** — see N20.
+
+## N20 — The drift, and the honest limitation to state
+
+The structural residual drifts upward at +0.60% per 30 days (Spearman +0.46). It survives excluding
+the quarter-end months and it is not leftover market seasonality — monthly residual level correlates
++0.034 with the monthly index. Over ten months it accumulates to about +6%.
+
+This is a real limitation worth stating rather than hiding: **tree models cannot extrapolate a
+trend.** Given a date feature they predict the last level they saw, so December predictions **may**
+be biased low. Phrase it as a risk, not a number — the drift in the data is measured, its effect on
+predictions is not, and no model exists yet to check it against. The alternative — detrending and
+adding the trend back — means explicitly extrapolating beyond the data, which carries its own risk.
+Milestone 5 measures the hold-out bias and decides; whichever way it goes, the report should say
+which and why.
+
+## N21 — Marginal drift metrics would have missed the biggest problem
+
+Strong closing point for the data-quality or limitations section, because it is a criticism of a
+standard practice rather than a finding about this dataset.
+
+The train/validation drift table:
+
+| feature | median shift | KS | PSI | verdict |
+|---|---|---|---|---|
+| `distance` | +0.03% | 0.007 | 0.0006 | stable |
+| `weight` | -0.52% | 0.010 | 0.0005 | stable |
+| `market_index` | **-12.59%** | **0.483** | **0.4994** | significant |
+| `quote_signal` | -0.22% | 0.046 | 0.0407 | stable |
+
+Only `market_index` drifts, which is already risk R2 — and it drifts *within* the training support,
+so trees interpolate rather than extrapolate.
+
+The point worth making: **`quote_signal` is rated one of the most stable columns in the dataset, and
+it is the feature we rejected outright.** Its histogram is unchanged between the two periods while
+its relationship to price inverts and then disappears entirely. PSI and KS compare distributions,
+not relationships, so a drift dashboard would have waved it straight through. What caught it was
+measuring the feature's relationship to the *other features* — the regime fingerprint in N14 — which
+is a different kind of monitoring than the usual one.
 
 ---
 

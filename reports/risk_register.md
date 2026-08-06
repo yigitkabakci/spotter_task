@@ -7,7 +7,8 @@ Each risk carries **Mitigation / Confidence / Evidence / What would change my mi
 Milestone 5 the "what would change my mind" lines become checks — if one fires, the risk is
 re-rated and the dependent decision reopened.
 
-Last updated: end of EDA Group D (Milestone 2).
+**EDA findings frozen at the end of Milestone 2.** Risks stay live and are re-rated at the end of
+every milestone; a risk closing is recorded here rather than dropped.
 
 Severity is impact on the submission if unmitigated; likelihood is the chance it bites.
 
@@ -50,7 +51,9 @@ Severity is impact on the submission if unmitigated; likelihood is the chance it
 - **Evidence:** The entire validation range [0.72, 1.10] sits inside the bottom 57.2% of the
   training distribution, with its mean at the 20th percentile and 28% of rows below the training
   10th percentile. Monthly means show the mechanism is seasonal, not a trend: 0.93 January →
-  1.30 May → 0.89 September → 0.92/0.93 November–December.
+  1.30 May → 0.89 September → 0.92/0.93 November–December. Group F puts a standard number on it:
+  **PSI 0.4994, KS 0.483, median shift -12.6%** — the only input in the dataset above the 0.25
+  "significant drift" threshold, against PSI 0.0006 for `distance` and 0.0005 for `weight`.
 - **What would change my mind:** Comparable hold-out performance with and without the feature
   would downgrade this to Low.
 
@@ -91,13 +94,25 @@ Severity is impact on the submission if unmitigated; likelihood is the chance it
 - **Rationale for not adding a protocol:** A second validation axis would complicate the split
   story that is itself a graded deliverable, and would risk selecting a model on a criterion the
   assessment never asked about. The risk is real but belongs to feature engineering.
-- **Confidence:** High
+- **Group E supplies a candidate mechanism — partial mitigation, not a resolution.** The city price
+  level is strongly regional: the origin effect correlates **-0.858 with latitude**, so an unseen
+  city's coordinates (which `validation.csv` does provide) account for roughly three quarters of
+  the variance in city-level price. That makes a coarse lat/lon feature (C9) a principled fallback
+  rather than a heuristic. It does **not** establish that the model will price unseen cities well —
+  the residual quarter of the variance is exactly the city-specific part, and the fallback's real
+  effectiveness is measured by the Milestone 5 masking check, not inferred from a correlation.
+- **Confidence:** High that the geographic gradient exists; **Medium** that it mitigates the risk
+  in practice.
 - **Evidence:** Allentown, Charlotte, Chicago, Jackson, Knoxville, Laredo, Norfolk and San Diego
   appear only in `validation.csv`, from 2025-11-01 onward, touching 1,447 rows (12.06%). On every
   other dimension those rows match the rest of validation, so this is a deliberate cold-start
   test, not corruption.
-- **What would change my mind:** If city-level features add nothing over `distance` + `equipment`,
-  the risk becomes irrelevant rather than mitigated.
+- **What would change my mind:** The original escape route — "if city features add nothing, the risk
+  is irrelevant" — is closed: Group E showed the two city effects explain 37.1% of the structural
+  residual variance, so city information matters and the unseen-category path is genuinely needed.
+  What remains is the Milestone 5 masking check: if masking cities produces error close to the
+  unmasked baseline, the risk drops to Low; if it degrades sharply, the latitude fallback is
+  insufficient and the encoding has to be revisited.
 
 ## R5 — Outlier policy is not settled
 
@@ -132,9 +147,11 @@ Severity is impact on the submission if unmitigated; likelihood is the chance it
 - **Mitigation:** Imputation must not be calibrated to the training missing rate; add missing
   indicators so the model can react to absence rather than to an imputed constant.
 - **Confidence:** Medium
-- **Evidence:** `weight` 0.63% → 1.38%, `market_index` 0.78% → 2.08%. Training missingness looks
-  MCAR: no pattern across equipment or month, co-occurrence at chance (1 row vs. 2.3 expected),
-  no shift in mean target or distance.
+- **Evidence:** `weight` 0.63% → 1.38%, `market_index` 0.78% → 2.08%, confirmed again in the Group F
+  drift table. Training missingness looks MCAR: no pattern across equipment or month, co-occurrence
+  at chance (1 row vs. 2.3 expected), no shift in mean target or distance. Note the rates double
+  while the underlying distributions do not move at all (`weight` PSI 0.0005) — the missingness is
+  the only thing changing.
 - **What would change my mind:** Evidence that validation missingness is *not* MCAR — that would
   make the pattern informative and change the imputation approach.
 
@@ -153,26 +170,52 @@ Severity is impact on the submission if unmitigated; likelihood is the chance it
 - **What would change my mind:** A hold-out too small to separate models reliably would argue for
   rolling-origin evaluation over a single cutoff.
 
----
-
 ## R9 — A possible quarter-end seasonal effect is unconfirmed
 
-**Severity: Low · Likelihood: Unknown · Status: Open — tested in Group E**
+**Severity: Low · Likelihood: n/a · Status: CLOSED in Group E — confirmed and promoted to feature C10**
 
-- **Mitigation:** Test the pattern properly in Group E before adding any quarter-end feature.
-- **Confidence:** Low — three data points do not make a pattern.
-- **Evidence:** The Flatbed premium over Dry Van sits at 7.3%–7.75% in seven months but jumps to
-  10.43%, 10.58% and 10.78% in March, June and September — the last month of every quarter. Reefer
-  shows a weaker echo (13.74%, 13.95%, 13.84% against ~12.4% otherwise). Monthly premium standard
-  deviation: Flatbed 1.52pp, Reefer 0.66pp. There is no December in the training data to confirm
-  it, and December is also a quarter end — so if the effect is real it lands squarely on the
-  required forecast.
-- **What would change my mind:** A formal test in Group E showing the three months are within
-  normal monthly variation would close this; confirmation would add a quarter-end feature and
-  change the December chart's expected shape.
-- **Group E must also test Dry Van separately.** The pattern was found in the *premium over*
-  Dry Van, which is blind to a move in Dry Van itself. The December scenario is Dry Van, so a
-  quarter-end effect in the baseline matters more to the deliverable than one in the premium.
+- **Resolution:** Real, and present in Dry Van as well as Flatbed — which was the point that
+  mattered, since the December scenario is Dry Van and the original finding was a *premium over*
+  Dry Van, blind to the baseline moving. Once a linear trend and a quarter-end dummy are fitted
+  together — the two were confounded, since {3, 6, 9} sit progressively later in a rising series —
+  quarter-end is +1.98% overall (t = 57.1) and **+1.17% for Dry Van** (t = 26.1). The neighbour
+  comparison agrees (March +1.88%, June +2.30%, September +1.83%), and the effect is specifically
+  the third month of a quarter (month-of-quarter effects -0.53%, -0.95%, +1.65%). The regime
+  confound is ruled out: January and February are `quote_signal` mirror months but show no lift.
+- **Confidence:** High (was Low when opened — three data points do not make a pattern)
+- **Ongoing exposure:** the effect is now carried by feature C10, whose own reopening condition is
+  the effect failing to appear in a hold-out period.
+
+## R10 — An unexplained upward drift that tree models cannot extrapolate
+
+**Severity: High · Likelihood: Unknown · Status: Open — quantified and decided in Milestone 5**
+
+**Statement of the risk:** the data contains an upward drift that `market_index` does not account
+for. Tree models cannot extrapolate a trend, so December predictions **may** be biased low. Whether
+they are, and by how much, cannot be established before a model exists — this entry is a risk, not
+a forecast.
+
+- **Mitigation:** Treat it as a measured choice, not a default. Three candidates: (a) include a
+  time-index feature and accept that trees clamp at the last level they saw; (b) detrend the target,
+  model the residual, and add the trend back for the prediction window; (c) omit time entirely.
+  Compare (a) and (b) on the chronological hold-out before choosing, and measure the actual
+  hold-out bias rather than inferring it from the drift rate.
+- **Confidence:** High that the drift exists in the data; **Low** on whether it propagates into
+  prediction bias, and Low on which treatment is right.
+- **Evidence:** The structural residual — `log(rate_ratio)` with equipment, weight and
+  `market_index` removed — drifts upward at **+0.60% per 30 days** (Spearman +0.46). It survives
+  excluding the quarter-end months (+0.596%/30d, Spearman +0.477) and it is not leftover market
+  seasonality: the monthly residual level correlates +0.034 with the monthly market index. Over the
+  ten training months it accumulates to roughly +6%. October sits at +2.43% and, continued,
+  November–December land about +1.27% above that.
+- **Why it matters for the deliverable:** the December chart holds route, equipment and weight
+  fixed, so its absolute level is set entirely by date effects. If a model clamps at October's
+  level, the chart's level is understated by whatever the drift would have added — an amount to be
+  measured on the hold-out, not asserted from the fitted slope.
+- **What would change my mind:** If the hold-out shows the drift not continuing into September–
+  October at the fitted rate, it is a training-window artifact and option (c) becomes correct.
+  Equally, if (a) and (b) produce indistinguishable hold-out error, take (a) as the simpler and
+  more defensible choice.
 
 ---
 

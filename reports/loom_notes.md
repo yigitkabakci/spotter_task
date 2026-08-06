@@ -6,7 +6,8 @@ assembled rather than written from scratch at the end.
 Required coverage: EDA findings, data-quality issues, model reasoning, split approach, code
 walkthrough.
 
-Last updated: end of EDA Group D (Milestone 2).
+**EDA content frozen at the end of Milestone 2.** Model results and the code walkthrough are added
+as Milestones 3–5 complete.
 
 ---
 
@@ -87,7 +88,7 @@ three orders of magnitude below the signal. One model serves both outputs. I fla
 as a judgement call rather than hiding it, because it is provided data used at its natural
 granularity, not something fitted on the validation set."
 
-## The finding to lead with (data quality)
+## Second finding — data quality (use if there is time after the `quote_signal` story)
 
 **About 1.4% of the loads are injected noise, and they are cleanly separable.**
 
@@ -104,7 +105,9 @@ Two consequences worth saying out loud:
 2. The validation set almost certainly contains the same 1.4%, and I cannot identify which rows.
    So part of the final error is structurally irreducible, and the metric should be read that way.
 
-This is the strongest single piece of evidence in the EDA — lead with it if time is short.
+If there is room for one more sentence, this is the sharpest: "the standard drift check would have
+missed the `quote_signal` problem completely — its PSI is 0.04, one of the most stable columns in
+the dataset. Drift metrics compare distributions, not relationships."
 
 ## Split strategy — the reasoning, not just the choice
 
@@ -115,6 +118,31 @@ This is the strongest single piece of evidence in the EDA — lead with it if ti
 - Worth mentioning as a leakage point: September and October also happen to carry a market regime
   close to the validation window. That is a *confirmation*, not the reason — picking a cutoff
   because it reproduces the validation set's feature distribution would itself be leakage.
+
+## Explaining the December chart (have this ready — they will ask)
+
+"The chart fixes the route, the equipment and the weight, so everything you see is date effects.
+The week-to-week zigzag is the market index, which swings about 13% across December — it troughs
+Sunday and Monday and peaks Thursday. It is *not* a day-of-week pricing effect; once I remove the
+index, the whole weekly swing in price is about a fifth of a percent. On top of that there is a
+quarter-end lift of about 1.2% for Dry Van, and December is a quarter end."
+
+Follow with the honest limitation: "There is also an unexplained upward drift of about 0.6% a
+month that the market index does not account for. Tree models cannot extrapolate a trend — they
+predict the last level they saw — so my December numbers may be biased low. I measured that on the
+hold-out rather than guessing at it, and I chose this deliberately over extrapolating past the
+data. It is in the report as a limitation."
+
+## The geography finding worth 20 seconds
+
+"Cities have their own price levels, worth about plus or minus 3%, and they are extremely stable —
+if I estimate them on the first half of the year and again on the second, they correlate at 0.99,
+against about 0.28 for shuffled labels. Lanes are the wrong unit: there are 4,000 of them with a
+median of ten loads each, and once you account for the two endpoint cities there is very little
+left. And the city effect turns out to be geographic — it correlates -0.86 with latitude, southern
+origins expensive, northern cheap. That gives me a fallback for the unseen cities, because they
+still have coordinates — partial cover rather than a fix, and I check how well it actually works
+when I evaluate the model."
 
 ## The cold-start number
 
@@ -147,13 +175,6 @@ should happen."
   miles, \$1.87 beyond 2,500.
 - **Outlier policy was measured, not assumed** — robust loss on all the data versus excluding the
   contaminated population, compared on the chronological hold-out.
-
-## The December constraint — good "shows engineering judgement" moment
-
-The December scenario only supplies six inputs. Seven columns from the training schema are
-missing, including both market signals. So if the main model depends on them, it cannot serve that
-forecast at all — which means the decision belongs *before* training, not at inference time. Worth
-saying because it is the kind of constraint that is easy to discover too late.
 
 ## Code walkthrough
 
