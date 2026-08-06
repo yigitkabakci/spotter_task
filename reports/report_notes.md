@@ -186,6 +186,16 @@ it inherits the exact mirror image:
 are both null-regime. In the period being scored, the feature is verifiably noise, established
 without touching a label.
 
+**On the ±2% figure — worth pre-empting the obvious challenge.** That cut-off was chosen by eye,
+and at row level the deviation distribution is a smooth continuum with no gap, so any single
+row-level threshold is arbitrary. The classification does not rest on it. Two threshold-free facts
+carry it instead: (1) the *daily* exact-share is strictly bimodal — clusters at [0.027, 0.143] and
+[0.873, 0.993] with **zero days** between 0.20 and 0.80; (2) the fingerprint statistics form three
+tight non-overlapping clusters, with `ρ(quote_signal, distance)` spanning -0.788 to -0.758,
++0.773 to +0.789, and +0.011 to +0.018, roughly 0.75 apart. The monthly separation also survives
+every threshold tested from ±0.5% to ±10%. Quote the "92–94%" figure with its ±2% qualifier
+attached; the three-regime structure needs no qualifier.
+
 Rejection is therefore not "it did not help". Nine of ten training months contain a strong
 relationship, four of them pointing the wrong way, that does not exist in the two months being
 predicted. This also resolves an apparent contradiction worth including: mutual information rated
