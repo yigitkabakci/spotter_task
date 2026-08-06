@@ -53,7 +53,38 @@ python score.py --predictions validation_predictions.csv \
 
 ## Validation strategy
 
-> Documented here and in the report once finalized (Milestone 3).
+`validation.csv` covers 2025-11-01 → 2025-12-31, strictly after `train-test.csv`
+(2025-01-01 → 2025-10-31), with no overlapping days. A random k-fold would train on the future and
+would not resemble deployment at all, so the internal split is time-based.
+
+**Rolling origin, expanding training window, three folds, two-month horizon** — the horizon matches
+the two-month prediction window:
+
+| fold | train | validate |
+|---|---|---|
+| 1 | 2025-01-01 → 2025-04-30 (19,110 rows) | 2025-05-01 → 2025-06-30 (9,696 rows) |
+| 2 | 2025-01-01 → 2025-06-30 (28,806 rows) | 2025-07-01 → 2025-08-31 (9,671 rows) |
+| 3 | 2025-01-01 → 2025-08-31 (38,477 rows) | 2025-09-01 → 2025-10-31 (9,523 rows) |
+
+**Model selection is decided on fold 3.** Folds 1 and 2 are evidence of stability, not of
+deployment performance — a claim that was verified rather than assumed. Mean `market_index` in the
+fold-3 window is 0.9259 against 0.9269 for the November–December prediction period (KS 0.053),
+while fold 1 sits 39% higher with a KS statistic of 0.9999 — its market distribution barely
+overlaps the deployment period at all.
+
+Fold 3's cutoff of 2025-09-01 is chosen on recency and horizon-matching grounds: it is the most
+recent data available and gives a two-month hold-out. The market-regime match is a *confirmation*,
+deliberately not the reason — selecting a cutoff because it reproduces the prediction period's
+feature distribution would itself be validation leakage.
+
+Configuration lives in [`config.yaml`](config.yaml) under `split:`; the implementation is
+[`src/freight_rate/validation.py`](src/freight_rate/validation.py). Folds are returned as positional
+indices rather than pre-sliced frames, so every imputer, encoder and threshold has to be fitted
+inside a fold on training rows alone. Run `pytest tests/test_validation.py` to check the ordering
+guarantees.
+
+After model selection, the final model is retrained on the **whole** of `train-test.csv`
+(2025-01-01 → 2025-10-31) before predicting the unlabelled period.
 
 ## Notes on data quality
 

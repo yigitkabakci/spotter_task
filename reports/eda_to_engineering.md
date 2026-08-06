@@ -90,12 +90,17 @@ Closed during EDA: R1 (December feature constraint), R3 (`quote_signal`), R9 (qu
 
 ---
 
-## Milestone 3 starting position
+## Milestone 3 — locked
 
-Time-based split. Candidate cutoff **2025-09-01** — the most recent data, giving a two-month
-hold-out that matches the two-month prediction horizon. September and October also happen to carry
-a market regime close to the validation window; that is recorded as a *confirmation*, deliberately
-not as the reason, because choosing a cutoff to reproduce the validation set's feature distribution
-would be leakage.
+Rolling origin, expanding training window, three folds, two-month horizon; cutoff **2025-09-01**.
+Model selection decided on fold 3 (Sep–Oct), whose market regime was *verified* to match the
+deployment period (mean `market_index` 0.9259 vs. 0.9269, KS 0.053) after the cutoff had already
+been chosen on recency grounds. Folds 1–2 are stability evidence only — fold 1's KS of 0.9999 means
+its distribution barely overlaps November–December.
 
-Every threshold, imputation value and encoding statistic is derived on the training slice alone.
+Configuration in `config.yaml`, implementation in `src/freight_rate/validation.py`, 20 tests in
+`tests/test_validation.py`. Folds are positional indices, never pre-sliced frames, so every
+threshold, imputation value and encoding statistic must be derived inside a fold on training rows
+alone. Final model retrains on all of `train-test.csv` before predicting.
+
+Risk R8 closed.

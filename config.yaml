@@ -12,12 +12,40 @@ paths:
   model_dir: "models"
   reports_dir: "reports"
 
-# Validation strategy: TO BE FINALIZED in Milestone 3.
+# Validation strategy — locked in Milestone 3.
+#
 # validation.csv covers 2025-11-01 -> 2025-12-31, strictly after train-test.csv
-# (2025-01-01 -> 2025-10-31), so our internal dev split must respect time order
-# rather than being drawn at random. Placeholder below, will fill in deliberately.
+# (2025-01-01 -> 2025-10-31), so the internal split must respect time order.
+# A random k-fold would train on the future and would not resemble deployment.
+#
+# Rolling origin with an expanding training window and three folds, each with a
+# two-month horizon matching the two-month prediction window:
+#
+#   fold 1: train < 2025-05-01, validate 2025-05-01 -> 2025-07-01
+#   fold 2: train < 2025-07-01, validate 2025-07-01 -> 2025-09-01
+#   fold 3: train < 2025-09-01, validate 2025-09-01 -> 2025-11-01
+#
+# `cutoff_date` is the start of the LAST fold's validation window. Earlier folds
+# are derived from it by stepping back one horizon at a time.
+#
+# Model selection is decided on the last fold; earlier folds are evidence of
+# stability, not of deployment performance. Verified rather than assumed: mean
+# market_index in the fold-3 window is 0.9259 against 0.9269 for Nov-Dec
+# (KS 0.053), while fold 1 sits 39% higher with KS 0.9999 — its distribution
+# barely overlaps the deployment period at all.
 split:
-  method: null        # e.g. "time_based"
-  cutoff_date: null   # e.g. "2025-09-01"
+  method: "rolling_origin"
+  cutoff_date: "2025-09-01"
+  n_folds: 3
+  horizon_months: 2
+  decisive_fold: "last"
+
+# MAE is primary: it is interpretable in dollars and robust to the ~1.41% of
+# loads that carry injected multiplicative noise (see notebooks/01_eda.ipynb).
+# RMSE is reported alongside because the scorer's own metric is not disclosed,
+# and it would be dominated by that same contamination.
+metrics:
+  primary: "mae"
+  secondary: ["rmse", "median_ape"]
 
 target: "posted_rate"

@@ -157,18 +157,23 @@ Severity is impact on the submission if unmitigated; likelihood is the chance it
 
 ## R8 — The validation split is not yet formalised
 
-**Severity: High · Likelihood: Low · Status: Open — closes in Milestone 3**
+**Severity: High · Likelihood: n/a · Status: CLOSED in Milestone 3**
 
-- **Mitigation:** Lock the cutoff in `config.yaml` before any model is trained, and derive every
-  threshold and encoding statistic on the training slice alone.
-- **Confidence:** High in the candidate cutoff of `2025-09-01`.
-- **Evidence:** It is the most recent data and gives a two-month hold-out matching the two-month
-  prediction horizon. September and October also happen to carry a market regime close to the
-  validation window (0.89 and 0.96 vs. 0.92 and 0.93) — a confirmation, deliberately not the
-  reason, since selecting a cutoff because it reproduces the validation feature distribution
-  would be leakage.
-- **What would change my mind:** A hold-out too small to separate models reliably would argue for
-  rolling-origin evaluation over a single cutoff.
+- **Resolution:** Rolling origin, expanding training window, three folds, two-month horizon,
+  locked in `config.yaml` under `split:` before any model exists. Implemented in
+  `src/freight_rate/validation.py` and covered by 20 tests, the load-bearing one being that no
+  fold's training rows reach into its own validation window. Folds are returned as positional
+  indices rather than pre-sliced frames, so preprocessing cannot silently be fitted on everything.
+  Model selection is decided on fold 3; the final model is retrained on all of `train-test.csv`.
+- **Confidence:** High
+- **Evidence:** The cutoff of 2025-09-01 was chosen on recency and horizon-matching grounds, then
+  the regime match was verified rather than assumed: mean `market_index` is 0.9259 in the fold-3
+  window against 0.9269 for Nov–Dec (KS 0.053), while fold 1 sits 39.3% higher with KS 0.9999 —
+  a distribution that barely overlaps the deployment period. Fold 1 and 2 errors are therefore
+  read as stability evidence, not as deployment estimates.
+- **Residual exposure:** the fold-3 hold-out is ~9,500 rows. If two models differ by less than the
+  standard error of the fold-3 MAE, the honest report is "not separable", not a winner. Milestone 5
+  reports the standard error alongside every comparison.
 
 ## R9 — A possible quarter-end seasonal effect is unconfirmed
 
