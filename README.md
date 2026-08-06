@@ -21,11 +21,15 @@ config.yaml         paths, seed, split settings — single source of truth
 
 ## Setup
 
+Developed and tested on **Python 3.10**. Any version from 3.10 onwards should work
+(`pyproject.toml` requires `>=3.10`), but 3.10 is what the committed notebook outputs
+were produced with.
+
 ```bash
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-pip install -e .
+pip install -e .                 # makes `import freight_rate` work from anywhere
 ```
 
 ## Run
