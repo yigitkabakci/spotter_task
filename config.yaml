@@ -11,6 +11,9 @@ paths:
   december_chart_inputs: "data/raw/december-chart-inputs.csv"
   model_dir: "models"
   reports_dir: "reports"
+  # Submission outputs. score.py takes both as arguments, so the names are ours to choose.
+  validation_predictions: "validation_predictions.csv"
+  december_predictions: "december_predictions.csv"
 
 # Validation strategy — locked in Milestone 3.
 #

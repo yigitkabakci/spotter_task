@@ -34,22 +34,32 @@ pip install -e .                 # makes `import freight_rate` work from anywher
 
 ## Run
 
-> Fill in as scripts/ is built out (Milestone 7).
+Four commands, in order. Each is idempotent and the outputs are byte-for-byte reproducible.
 
 ```bash
-# Train
+# 1. Train the final model on all of train-test.csv -> models/final_model.joblib
 python scripts/train.py
 
-# Predict on validation.csv -> validation_predictions.csv
+# 2. Predict validation.csv -> validation_predictions.csv
 python scripts/predict_validation.py
 
-# Predict on the fixed December scenario
+# 3. Predict the fixed December scenario -> december_predictions.csv
 python scripts/predict_december.py
 
-# Validate outputs + generate the required chart (provided by Spotter)
-python score.py --predictions validation_predictions.csv \
-                 --december-predictions data/raw/december-chart-inputs.csv
+# 4. Validate both outputs and render the required chart (scorer provided by Spotter)
+python score.py --predictions validation_predictions.csv --december-predictions december_predictions.csv
 ```
+
+Step 4 takes **`december_predictions.csv`**, the file step 3 writes — not
+`data/raw/december-chart-inputs.csv`, which is the input template and ships with an empty
+`predicted_rate` column.
+
+`models/` is gitignored, so the trained artifact is not in the repository: step 1 is required
+before steps 2 and 3, which refuse to run without it. If `config.yaml` changes after training, the
+prediction scripts fail with an explicit message rather than using a stale model.
+
+The chart lands in `scorer_results/candidate_december.png` (also gitignored); a copy for the report
+is kept at [`reports/figures/december_chart.png`](reports/figures/december_chart.png).
 
 ## Validation strategy
 
