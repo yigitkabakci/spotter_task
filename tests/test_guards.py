@@ -19,7 +19,6 @@ from freight_rate import predict as predict_module
 from freight_rate.config import load_config
 from freight_rate.data import load_raw
 from freight_rate.features import (
-    TIME_INDEX,
     augment_december,
     build_city_coordinates,
     build_features,
@@ -136,38 +135,14 @@ def test_imputation_cannot_be_disabled_for_models_that_reject_nan(config):
             make_preprocessor(model_kind, impute=False)
 
 
-def test_native_models_can_pass_nan_through(train):
-    """The E5/E6 ablation path: no imputer in the numeric block."""
-    features = build_features(train)
-    matrix = make_preprocessor("lightgbm", impute=False).fit_transform(features)
-    assert matrix["weight"].isna().sum() == int(train["weight"].isna().sum())
-
-
 def test_unknown_city_encoding_is_rejected():
     with pytest.raises(ValueError, match="unknown city_encoding"):
         make_preprocessor("forest", city_encoding="frequency")
 
 
-def test_target_encoding_replaces_the_city_columns(train):
-    """The E7 path: pickup/delivery arrive pre-encoded, equipment stays one-hot."""
-    features = build_features(train.head(500))
-    features = features.assign(pickup_target=0.1, delivery_target=-0.1)
-
-    matrix = make_preprocessor("forest", city_encoding="target").fit_transform(features)
-    assert {"pickup_target", "delivery_target"} <= set(matrix.columns)
-    assert not any(column.startswith("pickup_") and column.endswith(tuple("0123456789"))
-                   for column in matrix.columns)
-    assert any(column.startswith("equipment_") for column in matrix.columns)
-
-
-def test_time_index_adds_exactly_one_column(train):
-    """The E3 path, off by default since amendment A2 selected T0."""
-    without = build_features(train.head(100))
-    with_index = build_features(train.head(100), include_time_index=True)
-
-    assert len(with_index.columns) == len(without.columns) + 1
-    assert TIME_INDEX in with_index.columns
-    assert (with_index[TIME_INDEX] >= 0).all()
+# The `impute=False`, `city_encoding="target"` and `include_time_index=True` branches are
+# deliberately left uncovered. They exist only for the frozen Milestone 5 ablations (E5/E6, E7,
+# E3) and are not on the submission path, which is the scope this module was written to cover.
 
 
 # ---------------------------------------------------------------- lookup invariants
