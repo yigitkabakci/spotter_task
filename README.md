@@ -30,6 +30,9 @@ python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 pip install -e .                 # makes `import freight_rate` work from anywhere
+
+# If a version range resolves to something newer and the numbers move,
+# requirements.lock.txt pins the exact versions that were verified.
 ```
 
 ## Run
@@ -60,6 +63,16 @@ prediction scripts fail with an explicit message rather than using a stale model
 
 The chart lands in `scorer_results/candidate_december.png` (also gitignored); a copy for the report
 is kept at [`reports/figures/december_chart.png`](reports/figures/december_chart.png).
+
+## Reports and experiments
+
+The reasoning behind every decision is written down in [`reports/`](reports/README.md): the
+submission report, the eleven Milestone 5 experiments with acceptance criteria fixed before each
+one ran, the feature decision log, and the risk register.
+
+[`reports/README.md`](reports/README.md) indexes all of them and lists reading paths, so a reviewer
+can find the one they want without opening all of them. Start with
+[`reports/final_report.md`](reports/final_report.md).
 
 ## Validation strategy
 
@@ -130,4 +143,26 @@ three datasets.
 
 ## Notes on data quality
 
-> Documented as findings emerge (Milestone 2).
+Four issues were found during EDA. All four are handled in the pipeline rather than left as
+caveats in the report.
+
+| finding | what was done about it |
+|---|---|
+| `weight` is negative on 292 rows (0.61%) | Repaired with `abs()` and the rows kept. The corruption is not clustered on pickup, delivery, equipment or month, and `\|weight\|` is indistinguishable from the positive rows on every statistic — so 0.6% of the data was recovered rather than discarded. The sign survives as its own feature |
+| Missing rates roughly double into the prediction period: `weight` 0.63% → 1.38%, `market_index` 0.78% → 2.08% | Median imputation fitted inside each fold on training rows alone, plus explicit missing-indicator columns. The median is rate-independent — doubling the share of missing rows does not move it — and the underlying distributions do not shift (`weight` PSI 0.0005) |
+| 676 loads (1.41%) carry injected symmetric multiplicative noise. Zero loads fall between 1.5× and 2.0× of their distance-implied rate: a separate population, not a tail | Nothing, deliberately. Symmetric corruption carries no signal, so it sets an irreducible error floor. This is why MAE is the primary metric, and why the reported number should be read against that floor |
+| Coordinates are approximate — Philadelphia sits at longitude -72.97 against a true -75.16 — and `distance` is floored at 70 miles | No geometry-derived features. `distance` is the one trustworthy geography column |
+
+Two apparent problems were ruled out instead of fixed: the 2,345 rows above the 45,000 lb legal
+payload are an artifact of the generator clipping `weight` to `[5,000, 47,500]` (1,191 rows sit
+exactly on the cap), and circuity reaching 9.6 is the 70-mile distance floor acting on short lanes,
+not bad data. Median circuity is 1.18, which is what real road networks produce.
+
+Separately, eight cities appear only in `validation.csv` and touch 12.06% of the submission. They
+match the rest of validation on every measurable dimension, so this is a deliberate cold-start test
+rather than corruption — an encoding that breaks on unseen categories would break on one row in
+eight.
+
+Findings N1–N27 are recorded as they emerged in
+[`reports/report_notes.md`](reports/report_notes.md), and the one-page handoff from analysis to
+engineering is [`reports/eda_to_engineering.md`](reports/eda_to_engineering.md).
