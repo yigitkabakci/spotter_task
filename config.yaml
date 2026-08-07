@@ -81,6 +81,10 @@ models:
     learning_rate: 0.05
     depth: 6
     verbose: 0
+    # CatBoost writes a catboost_info/ directory of training logs into the working directory by
+    # default. Those are build artifacts, not source, and they would dirty the tree after every
+    # run. Suppressed at the root rather than only gitignored.
+    allow_writing_files: false
 
 experiments:
   bootstrap_resamples: 1000
