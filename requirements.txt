@@ -3,10 +3,11 @@ numpy>=1.26,<3
 pandas>=2.0,<3
 matplotlib>=3.8,<4
 
-# Modeling
+# Modeling — the four candidates compared in Milestone 5:
+# Linear Regression and Random Forest (scikit-learn), LightGBM, CatBoost.
 scikit-learn>=1.4,<2
 lightgbm>=4.3,<5
-xgboost>=2.0,<3
+catboost>=1.2,<2
 
 # Config / utilities
 pyyaml>=6.0,<7

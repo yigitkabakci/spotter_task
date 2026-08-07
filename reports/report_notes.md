@@ -341,6 +341,19 @@ adding the trend back — means explicitly extrapolating beyond the data, which 
 Milestone 5 measures the hold-out bias and decides; whichever way it goes, the report should say
 which and why.
 
+## N22 — Why the primary model comparison is untuned
+
+Include verbatim in the model-comparison section:
+
+> "Hyperparameter tuning was intentionally excluded from the primary comparison to avoid conflating
+> algorithm capacity with tuning effort. Only the selected model is tuned as a separate final step."
+
+Supporting detail if challenged: all four models run on library defaults with the iteration count
+equalised across the three tree models, and **no early stopping** — stopping on a fold's validation
+set would make that fold part of training. Every ablation changes exactly one component, and every
+comparison is decided on fold 3 against twice the standard error of the *paired* difference, so
+differences smaller than that are reported as "not separable" rather than as a winner.
+
 ## N21 — Marginal drift metrics would have missed the biggest problem
 
 Strong closing point for the data-quality or limitations section, because it is a criticism of a

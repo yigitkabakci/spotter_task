@@ -116,16 +116,27 @@ Severity is impact on the submission if unmitigated; likelihood is the chance it
 
 ## R5 — Outlier policy is not settled
 
-**Severity: Medium · Likelihood: Medium · Status: Open — decided in Milestone 5**
+**Severity: Medium · Likelihood: n/a · Status: CLOSED in Milestone 5 — reference policy wins**
 
-- **Mitigation:** Train both candidates — robust loss on all data vs. training with the 2×
-  population excluded — and compare on the chronological hold-out. Do not pick on principle.
-- **Confidence:** Medium that robust-loss-on-everything wins.
+- **Resolution:** Squared loss on all training rows. Both alternatives lost on the decisive fold:
+  excluding the 2x population cost +\$6.19 MAE (14.5x paired SE) and a robust MAE objective cost
+  +\$11.52 (24.9x). **This contradicts the EDA Group B recommendation**, which put
+  robust-loss-on-everything forward as the likely winner at Medium confidence — the measurement
+  overrode it, which is what the reopening condition existed to permit.
+- **Residual uncertainty, recorded rather than resolved:** both alternatives *won* on folds 1 and 2
+  by 12–15%. The mechanism is an interaction with R10 — both pull predictions toward the
+  conditional median, deepening an under-prediction that is largest on fold 3. The decision follows
+  the pre-registered rule and picks the simplest option, but the margin is regime-dependent. If the
+  deployment period behaves more like fold 2 than fold 3, the ranking could differ. Amendment A1
+  in `protocol_amendments.md` documents the investigation.
+- **Confidence:** High in the decision under the pre-registered rule; **Medium** that it is the
+  best policy in the deployment window.
 - **Evidence:** 676 loads (1.41%) sit beyond 2× or below 0.5× of their distance-implied rate, with
   **zero** loads in the 1.5×–2.0× gap. Near-symmetric (340 high, 336 low), even across months
   (1.26–1.65%) and equipment (1.35–1.51%).
-- **What would change my mind:** The exclusion variant winning on hold-out MAE would flip the
-  recommendation.
+- **What would reopen this:** the exclusion or robust-loss variant winning on the decisive fold —
+  it did not. A re-run on a different trend treatment would also have qualified, but amendment A2
+  selected T0, which is the configuration this experiment already used.
 
 ## R6 — Part of the final error is structurally irreducible
 
@@ -137,15 +148,25 @@ Severity is impact on the submission if unmitigated; likelihood is the chance it
 - **Evidence:** The 1.41% contamination is symmetric multiplicative noise with no relationship to
   any feature — unlearnable by construction. `validation.csv` has no reason to be free of it, and
   without labels the affected rows cannot be identified.
+- **Measured in Milestone 5, and the number is larger than expected.** On fold 3, 144 contaminated
+  validation rows (1.51%) account for **96.3% of the total squared error**. RMSE is \$645.34 on all
+  rows and \$124.59 with them removed — a factor of five. MAE moves from \$147.46 to \$92.12. This
+  is the empirical justification for MAE as the primary metric: RMSE here is mostly a measurement
+  of the injected noise, not of the model.
 - **What would change my mind:** Finding the contamination is predictable from some feature —
   which would make it signal rather than noise, and reopen the entire outlier analysis.
 
 ## R7 — Missing-value rates double between training and validation
 
-**Severity: Low · Likelihood: High (certain) · Status: Open**
+**Severity: Low · Likelihood: High (certain) · Status: Mitigated in Milestone 4 — closes after Milestone 5**
 
-- **Mitigation:** Imputation must not be calibrated to the training missing rate; add missing
-  indicators so the model can react to absence rather than to an imputed constant.
+- **Mitigation, now implemented:** median imputation fitted on `fold.train_index` alone, plus
+  `weight_missing` and `market_index_missing` indicator columns supplied to all four models. The
+  median is a rate-independent statistic — doubling the share of missing rows does not move it —
+  and the indicators let the model react to absence rather than to an imputed constant.
+- **Remaining exposure:** the indicators are only useful if absence carries signal. EDA says it does
+  not (MCAR), so the expected benefit is robustness, not accuracy. Closes once Milestone 5 confirms
+  no error concentration on imputed rows.
 - **Confidence:** Medium
 - **Evidence:** `weight` 0.63% → 1.38%, `market_index` 0.78% → 2.08%, confirmed again in the Group F
   drift table. Training missingness looks MCAR: no pattern across equipment or month, co-occurrence
@@ -193,20 +214,35 @@ Severity is impact on the submission if unmitigated; likelihood is the chance it
 
 ## R10 — An unexplained upward drift that tree models cannot extrapolate
 
-**Severity: High · Likelihood: Unknown · Status: Open — quantified and decided in Milestone 5**
+**Severity: Medium · Likelihood: High · Status: ACCEPTED LIMITATION — measured in Milestone 5, not solved**
 
 **Statement of the risk:** the data contains an upward drift that `market_index` does not account
-for. Tree models cannot extrapolate a trend, so December predictions **may** be biased low. Whether
-they are, and by how much, cannot be established before a model exists — this entry is a risk, not
-a forecast.
+for. Tree models cannot extrapolate a trend, so December predictions **may** be biased low.
 
-- **Mitigation:** Treat it as a measured choice, not a default. Three candidates: (a) include a
-  time-index feature and accept that trees clamp at the last level they saw; (b) detrend the target,
-  model the residual, and add the trend back for the prediction window; (c) omit time entirely.
-  Compare (a) and (b) on the chronological hold-out before choosing, and measure the actual
-  hold-out bias rather than inferring it from the drift rate.
-- **Confidence:** High that the drift exists in the data; **Low** on whether it propagates into
-  prediction bias, and Low on which treatment is right.
+**Outcome of the measurement.** The drift is real and its effect on predictions is now quantified,
+but **no treatment was robust enough to adopt**, so the risk is accepted rather than mitigated.
+
+- The bias is real: on fold 3 the selected model under-predicts by \$121.03 (-5.06%). Splitting it,
+  in-sample bias is -\$27.07 (retransformation, present even on dates the model has seen) and the
+  remaining -\$93.96 is specific to out-of-sample dates.
+- Both treatments *worked* on fold 3 — T1 (time feature) cut the bias to -\$53.09 and MAE by 24%,
+  T2 (detrend) cut the bias to +\$2.02 — and both **failed badly on fold 2**, flipping the bias sign
+  and raising MAE by 29% and 65% respectively.
+- A six-origin backtest of the underlying assumption settled it: extrapolating the trend beat
+  assuming a constant level in only 3 of 6 origins, with a mean absolute error of 1.45pp against
+  1.42pp. Fold 3 was the most favourable of the six (0.32pp). Fold-mean MAE: 131.8 (T0), 131.2
+  (T1), 145.4 (T2).
+- The drift cannot be verified in the prediction window: it is by construction the part of the
+  price that features cannot express, and `validation.csv` has no labels.
+
+**Consequence to state in the report:** December predictions may be biased low by roughly 1–2%.
+That is the exposure the choice actually carries — the three arms differ by 0.7% (T1) and 1.6% (T2)
+on the December chart. Adopting a correction would have traded a known, bounded bias for an
+unbounded, regime-dependent one.
+
+- **Decision:** option (c) — no time information in the primary pipeline. Recorded as amendment A2.
+- **Confidence:** High that the drift exists; High that it propagates into prediction bias; High
+  that no available treatment is robust enough to justify adopting.
 - **Evidence:** The structural residual — `log(rate_ratio)` with equipment, weight and
   `market_index` removed — drifts upward at **+0.60% per 30 days** (Spearman +0.46). It survives
   excluding the quarter-end months (+0.596%/30d, Spearman +0.477) and it is not leftover market
@@ -217,10 +253,10 @@ a forecast.
   fixed, so its absolute level is set entirely by date effects. If a model clamps at October's
   level, the chart's level is understated by whatever the drift would have added — an amount to be
   measured on the hold-out, not asserted from the fitted slope.
-- **What would change my mind:** If the hold-out shows the drift not continuing into September–
-  October at the fitted rate, it is a training-window artifact and option (c) becomes correct.
-  Equally, if (a) and (b) produce indistinguishable hold-out error, take (a) as the simpler and
-  more defensible choice.
+- **What would reopen this:** a trend treatment that beats the constant-level assumption on a
+  majority of backtest origins rather than on one favourable fold. A damped or recency-weighted
+  trend is the obvious candidate, but it adds a tuning parameter and was not pursued — the
+  exposure (0.7–1.6% of the December level) does not justify the complexity.
 
 ---
 

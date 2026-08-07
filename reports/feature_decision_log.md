@@ -13,6 +13,72 @@ is the trigger and the change is recorded here rather than made silently.
 
 ---
 
+## Methodological note — a single-fold decision rule is only as good as what validated it
+
+Recorded after amendment A2, because it generalises beyond this project.
+
+The "fold 3 is decisive" rule was validated in E0 on **distributional similarity**: a KS test showed
+the fold-3 window's `market_index` distribution matches the deployment period almost exactly
+(0.9259 vs. 0.9269, KS 0.053) while fold 1 barely overlaps it (KS 0.9999). For a question of the
+form *which historical regime most resembles the one we will predict in*, that validation is sound,
+and the E0 and E1/E2 decisions rest on it legitimately.
+
+It does **not** transfer to a **directional extrapolation** decision. Whether a trend continues is a
+property of the future's *direction*, not of how closely a window's feature distribution resembles
+the deployment period — and those two can be uncorrelated. A six-origin backtest showed exactly
+that: fold 3 was the single most favourable of six origins for trend extrapolation (0.32pp error
+against a 1.45pp average), so the fold-3 result overstated the case by a wide margin.
+
+**Rule for the rest of the project:** before relying on a single fold for a decision, check that
+whatever validated that fold speaks to the *kind* of decision being made. Distributional similarity
+validates distributional questions. Directional questions need a multi-origin backtest.
+
+## Pipeline architecture (Milestone 4, implemented)
+
+One rule governs the layering, and it is what keeps the four candidate models comparable:
+
+> **`build_features()` produces semantic columns only and performs no encoding.** `pickup`,
+> `delivery` and `equipment` come out as plain categorical values. Encoding is chosen *solely*
+> inside `make_preprocessor(model_kind)`.
+
+Consequences: every model sees identical information, the model-specific part is one function, and
+a reviewer can read the entire set of model-specific choices in a single place.
+
+| step | Linear Regression | Random Forest | LightGBM | CatBoost |
+|---|---|---|---|---|
+| one-hot (`equipment`, `pickup`, `delivery`) | **required** | **required** | not applied | not applied |
+| median imputation (`weight`, `market_index`) | **required** | **required** | **applied** (see D9) | **applied** (see D9) |
+| `StandardScaler` | **required** | not applied | not applied | not applied |
+| missing indicators | yes | yes | yes | yes |
+| raw categorical columns passed through | no | no | yes | yes |
+
+All three learned transformations — imputer medians, one-hot category list, scaler mean/std — live
+in one `ColumnTransformer` fitted on `fold.train_index` alone. Deterministic derivations
+(`abs(weight)`, `was_weight_negative`, the missing indicators, `quarter_end`) happen in
+`build_features` so the schema cannot diverge between train and validation.
+
+`tests/test_fold_safety.py` proves this non-vacuously with a pair of tests: one shows that fitting
+scope *does* change the output (so the check has something to catch), the other shows that
+corrupting every validation row leaves the training-side output bit-identical.
+
+### December path
+
+`december-chart-inputs.csv` is raised to the `validation.csv` schema *before* the feature pipeline,
+so December is not a special case anywhere downstream:
+
+| column | December source |
+|---|---|
+| `market_index` | `build_market_index_lookup(validation)` — daily mean, keyed by date, returned read-only and passed explicitly into `augment_december()`. `build_features` never touches `validation.csv` |
+| `pickup_lat/lon`, `delivery_lat/lon` | `build_city_coordinates(train)` — one pair per city, invariant re-checked at build time |
+| `quarter_end` | deterministic from the date; December is a quarter end |
+| `was_weight_negative`, missing indicators | constant `False` for the 31 rows |
+| anything derived from `quote_signal` | none exists — the feature is rejected (X1) |
+
+Both lookups fail loudly on an unknown date or city rather than emitting a NaN that would later be
+imputed away silently.
+
+---
+
 ## Confirmed
 
 ### C1 — Model the target as `log(posted_rate)`
@@ -186,6 +252,40 @@ is the trigger and the change is recorded here rather than made silently.
 - **What would change my mind:** Nothing about whether a fallback is required. On the scheme: if
   native categorical handling and target encoding perform equivalently on the chronological
   hold-out, take the native handling as the simpler option.
+
+### D8 — Target encoding for `pickup` / `delivery` *(Milestone 5 ablation)*
+
+- **Recommendation:** **Not included in the primary pipeline.** May be added as a fold-safe
+  out-of-fold target encoding in Milestone 5 if Random Forest / Linear Regression performance lags
+  significantly behind CatBoost / LightGBM.
+- **Confidence:** Medium that one-hot is sufficient for the comparison's purpose.
+- **Evidence:** One-hot on 72+72 cities gives Linear Regression everything it needs on 38k training
+  rows. Random Forest is the one that pays: with `max_features="sqrt"` it samples ~12 of ~154
+  columns and will rarely select a specific city dummy. That cost is accepted deliberately — the
+  baselines exist to bound the problem, not to win it — and taking it keeps the largest leakage
+  surface in the project out of the primary pipeline entirely.
+- **Fold-safe implementation if it is added:** an inner out-of-fold scheme. Within
+  `fold.train_index`, split into K inner folds; encode each inner-validation slice using target
+  means computed on the other K-1 inner slices, with smoothing toward the global training mean for
+  low-count cities. Fit the final encoder on all of `fold.train_index` and apply it to
+  `fold.validation_index`. No target value from a row ever contributes to that row's own encoding.
+- **What would change my mind:** Random Forest trailing CatBoost or LightGBM by a margin that
+  diagnostics attribute to one-hot sparsity rather than to model capacity.
+
+### D9 — Native NaN handling for LightGBM and CatBoost *(Milestone 5 ablation)*
+
+- **Recommendation:** Not used in the primary comparison. All four models receive the same
+  median-imputed data with missing indicators; native NaN handling is measured afterwards as a
+  separate ablation.
+- **Confidence:** High that this is the right comparison design.
+- **Evidence / rationale:** Native *categorical* handling is an unavoidable capability difference —
+  Linear Regression and Random Forest cannot consume raw categories at all, so one-hot is forced.
+  Native *NaN* handling is avoidable. Letting both vary at once would turn "which model won" into
+  "which model plus which preprocessing won", which is precisely the question an explainable model
+  selection has to be able to answer.
+- **What would change my mind:** The ablation showing a material gain — in which case it is adopted
+  for the final model with the difference stated explicitly, rather than smuggled into the headline
+  comparison.
 
 ### D7 — Lane-level features
 

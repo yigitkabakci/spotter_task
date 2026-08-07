@@ -86,6 +86,38 @@ guarantees.
 After model selection, the final model is retrained on the **whole** of `train-test.csv`
 (2025-01-01 → 2025-10-31) before predicting the unlabelled period.
 
+## Feature pipeline
+
+Two layers, deliberately separated so that four different models can be compared on equal terms:
+
+- **[`build_features()`](src/freight_rate/features.py)** is deterministic and model-agnostic. It
+  fits nothing and encodes nothing — `equipment`, `pickup` and `delivery` come out as plain
+  categorical values.
+- **`make_preprocessor(model_kind)`** is the only place a model-specific choice is made, and the
+  only place a statistic is learned.
+
+| step | Linear Regression | Random Forest | LightGBM | CatBoost |
+|---|---|---|---|---|
+| one-hot encoding | required | required | not applied | not applied |
+| median imputation | required | required | applied | applied |
+| `StandardScaler` | required | not applied | not applied | not applied |
+| raw categorical columns | — | — | passed through | passed through |
+
+One-hot is forced by model capability: Linear Regression and Random Forest cannot consume raw
+categories. Imputation is applied uniformly on purpose — LightGBM and CatBoost could handle missing
+values natively, but letting categorical handling *and* missing-value handling vary at the same
+time would confound "which model is better" with "which preprocessing is better". Native NaN
+handling is measured separately as an ablation.
+
+All learned transformations sit in one `ColumnTransformer` fitted on `fold.train_index` alone.
+`tests/test_fold_safety.py` proves it: corrupting every validation row leaves the training-side
+output bit-identical, and a companion test shows that fitting scope genuinely changes the output,
+so the first check is not vacuous.
+
+The December scenario is raised to the `validation.csv` schema before the pipeline runs —
+`market_index` by date lookup, coordinates by city lookup — so there is one feature path for all
+three datasets.
+
 ## Notes on data quality
 
 > Documented as findings emerge (Milestone 2).
