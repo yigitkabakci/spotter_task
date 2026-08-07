@@ -114,6 +114,7 @@ def fit_predict(
     *,
     train_log_offset: np.ndarray | None = None,
     predict_log_offset: np.ndarray | None = None,
+    smearing: bool = False,
 ) -> np.ndarray:
     """Fit on the log target and return predictions in dollars.
 
@@ -139,4 +140,19 @@ def fit_predict(
     log_prediction = model.predict(predict_matrix)
     if predict_log_offset is not None:
         log_prediction = log_prediction + predict_log_offset
-    return np.exp(log_prediction)
+    predictions = np.exp(log_prediction)
+
+    if smearing:
+        # Duan's smearing estimator (experiment E8). Fitting on the log target with a squared
+        # loss estimates the conditional mean of log(y); exponentiating therefore lands near the
+        # conditional median in dollars, which is low for a right-skewed target. Multiplying by
+        # the mean of exp(residual) corrects that.
+        #
+        # The residuals are in-sample, which is the standard formulation but under-states the
+        # correction here: a boosted model's training residuals are optimistically small, so the
+        # factor comes out closer to 1 than the out-of-sample truth. Recorded rather than
+        # engineered around — an out-of-fold residual estimate would be a different experiment.
+        residuals = log_target - model.predict(train_matrix)
+        predictions = predictions * float(np.mean(np.exp(residuals)))
+
+    return predictions

@@ -55,6 +55,13 @@ metrics:
 # of training.
 models:
   n_estimators: 500
+  # Duan's smearing correction on the back-transform, adopted in experiment E8. Fitting on the
+  # log target estimates the conditional mean of log(y), so exponentiating lands near the
+  # conditional median in dollars — low for a right-skewed target. Multiplying by the mean of
+  # exp(training residual) corrects it: fold-3 bias fell 22.4% and MAE 13.8%, consistently
+  # across all three folds. Experiments pass this flag explicitly so their results stay
+  # reproducible; this is the production default.
+  smearing: true
   linear: {}
   linear_robust:
     max_iter: 1000

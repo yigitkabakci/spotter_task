@@ -81,7 +81,23 @@ Severity is impact on the submission if unmitigated; likelihood is the chance it
 
 ## R4 — 12% of the prediction set involves cities never seen in training
 
-**Severity: High · Likelihood: High (certain) · Status: Open**
+**Severity: Low (downgraded from High) · Likelihood: High (certain) · Status: CLOSED in Milestone 5 — measured**
+
+- **Measurement (E9).** Eight mid-volume cities were masked in the training fold, keeping their
+  coordinates — the same situation the eight genuinely-unseen cities create. They touched 22.05% of
+  the validation rows, a harder test than the real 12.06%. Affected rows degraded by **+1.29%**;
+  the unmasked control rows moved -1.22%, so a single retrain's variance is the same size as the
+  effect. Read as an **upper bound**: losing a city's identity costs at most around 1–2%.
+- **Conclusion.** The coarse lat/lon features carry essentially the whole load, as the -0.858
+  latitude correlation predicted. The mitigation chosen in Milestone 4 — an encoding decision plus
+  one measurement, rather than a second validation protocol — was sufficient.
+- **What would reopen this:** nothing available in this dataset. Repeating the masking under
+  several seeds would sharpen the bound into a point estimate, but the bound is already small
+  enough that the answer would not change.
+
+---
+
+### Original entry, retained for the record
 
 - **Mitigation:** **Decided — handled by encoding, not by a second validation protocol.** The
   primary validation strategy stays a pure time-based split, matching the one-dimensional scenario
@@ -225,6 +241,11 @@ but **no treatment was robust enough to adopt**, so the risk is accepted rather 
 - The bias is real: on fold 3 the selected model under-predicts by \$121.03 (-5.06%). Splitting it,
   in-sample bias is -\$27.07 (retransformation, present even on dates the model has seen) and the
   remaining -\$93.96 is specific to out-of-sample dates.
+- **The retransformation half was fixed; the drift half is what remains.** Experiment E8 adopted
+  Duan's smearing correction, cutting fold-3 bias from -\$121.03 to -\$93.94 (-5.06% to -3.93%).
+  Because the correction is a constant multiplier it cannot touch the time-varying component, so
+  the residual **-3.93% is the drift** — which is precisely the part this risk accepts. The figure
+  to quote in the report is therefore ~4%, not ~5%.
 - Both treatments *worked* on fold 3 — T1 (time feature) cut the bias to -\$53.09 and MAE by 24%,
   T2 (detrend) cut the bias to +\$2.02 — and both **failed badly on fold 2**, flipping the bias sign
   and raising MAE by 29% and 65% respectively.

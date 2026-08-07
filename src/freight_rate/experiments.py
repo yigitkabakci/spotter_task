@@ -105,6 +105,7 @@ def run_fold(
     impute: bool = True,
     trend_handling: str = "none",
     city_encoding: str = "one_hot",
+    smearing: bool = False,
 ) -> FoldResult:
     """Train one model on one fold and score it on that fold's validation slice.
 
@@ -175,6 +176,7 @@ def run_fold(
         validation_matrix,
         train_log_offset=train_offset,
         predict_log_offset=predict_offset,
+        smearing=smearing,
     )
 
     resamples = int(config["experiments"]["bootstrap_resamples"])

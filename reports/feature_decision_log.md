@@ -95,6 +95,12 @@ imputed away silently.
 - **What would change my mind:** Worse MAE on the chronological hold-out than a raw-target model,
   or systematic under-prediction of high-value loads after back-transformation (retransformation
   bias large enough to need a smearing correction).
+- **Outcome (Milestone 5).** The second condition fired and was resolved rather than ignored. The
+  log target is retained; retransformation bias was measured at -\$27.07 in-sample and corrected
+  with Duan's smearing estimator in experiment E8. The correction cut fold-3 bias by 22.4% and MAE
+  by 13.8%, consistently across all three folds, and is now the pipeline default
+  (`models.smearing: true`). This is the reopening mechanism working as designed: a written
+  condition fired, was measured, and changed the pipeline.
 
 ### C2 — `distance` is the primary feature, used as-is
 

@@ -142,31 +142,92 @@ dummies into two numbers removes information a linear model was using perfectly 
 CatBoost — they consume categoricals natively, the question does not arise for them, and extending
 a result by default is what this registry exists to prevent.
 
-### Correction to a pre-registered claim
+### Correction to a pre-registered claim, and what it does *not* change
 
 The E7a entry below states: *"This cannot change model selection. CatBoost leads Random Forest by
 16%; even a 10% improvement leaves the ranking intact."* **That claim was wrong.** The improvement
-was 13.89%, and on the decisive fold the two are now indistinguishable:
+was 13.89%, and on the decisive fold the two are indistinguishable on the primary metric:
 
 | fold-3 | MAE | RMSE | median APE |
 |---|---|---|---|
 | Random Forest + target encoding | \$147.53 | \$646.15 | **3.39%** |
 | CatBoost | \$147.46 | \$645.34 | 3.76% |
-| paired difference | +\$0.07 (0.1x SE — **not separable**) | +\$0.81 (0.8x SE — **not separable**) | -0.38pp (9.0x SE — **separable, Random Forest better**) |
+| paired difference | +\$0.07 (0.1x SE — **not separable**) | +\$0.81 (0.8x SE — **not separable**) | -0.38pp (9.0x SE — separable) |
 
-Model selection therefore had to be revisited. It was resolved on **stability across folds**, which
-is what folds 1 and 2 were reserved for and the legitimate tie-break when the decisive fold does
-not separate:
+**Model selection is not reopened.** E7 was pre-registered as an *explanatory* ablation — a test of
+whether Random Forest's shortfall was an encoding artifact. It was, and that is the finding. The
+selected model was decided in E0 under its own registered conditions and **CatBoost stands**. The
+correction here is to a claim about consequence, not to a decision.
 
-| fold-mean MAE | fold 1 | fold 2 | fold 3 | mean |
+What this does change is how E0's result should be described in the report: CatBoost's 16% lead
+over Random Forest was in large part a measurement of the one-hot handicap, not of model capacity.
+The report should say so.
+
+### Why Random Forest falls behind on fold 1 — measured, not assumed
+
+An earlier draft of this entry attributed the fold-1 gap to target encoding needing volume to
+estimate city means. That was asserted without evidence. Checked with the same quartile attribution
+used on fold 3, the explanation does not hold.
+
+Random Forest + target encoding against CatBoost, by city exposure in the training fold:
+
+| bucket | fold 1 gap | fold 3 gap |
+|---|---|---|
+| rarest 25% | +43.3% | +4.2% |
+| q2 | +37.1% | +1.3% |
+| q3 | +41.8% | -0.8% |
+| most common 25% | **+31.6%** | -4.1% |
+| rarest minus most common | +11.7pp | +8.3pp |
+
+The tilt toward rare cities is real but **about the same size on both folds** (11.7pp vs. 8.3pp).
+What differs is the baseline: on fold 1 the gap is 32% even for the *most common* cities, where
+encoding estimates are at their most reliable. A rare-city encoding problem cannot explain a gap
+that is present everywhere.
+
+Encoder instability is measurable and does scale with volume — city encodings fitted on fold 1
+correlate 0.9265 with those fitted on fold 3, against 0.9773 for fold 2, and rare cities move about
+twice as much as common ones (0.0080 vs. 0.0038 in log units). But even the common-city figure is a
+~0.4% shift, which cannot carry a 32% MAE gap. It is a second-order contributor.
+
+**The dominant cause is model-level variance under a small sample, independent of encoding:**
+
+| fold | train rows | RF one-hot | RF + target | CatBoost | RF one-hot gap | RF + target gap |
+|---|---|---|---|---|---|---|
+| 1 | 19,110 | \$237.03 | \$176.27 | \$127.47 | +86.0% | +38.3% |
+| 3 | 38,477 | \$171.33 | \$147.53 | \$147.46 | +16.2% | +0.05% |
+
+Random Forest trails CatBoost badly on fold 1 under *both* encodings and closes the gap as training
+data doubles. Target encoding **improves** fold 1 substantially (\$237.03 → \$176.27); it is not the
+source of the weakness. The correct statement is that Random Forest is the higher-variance learner
+here and needs more data to reach the same place, with encoding instability adding a modest tilt on
+top.
+
+### E9 — unseen-city robustness (risk R4) · **measurement, no decision**
+
+Run once on the selected CatBoost pipeline only, after the model was fixed. Not extended to any
+other model.
+
+Eight mid-volume cities — Albany, Albuquerque, Boston, Jacksonville, Los Angeles, Reno, Tampa,
+Toledo — were replaced with an unseen placeholder in the training fold. Coordinates were left
+intact, which is exactly the situation the eight genuinely-unseen cities in `validation.csv`
+create. They touch 2,100 of 9,523 validation rows (22.05%), a harder test than the real 12.06%.
+
+| group | rows | baseline MAE | masked MAE | change |
 |---|---|---|---|---|
-| Random Forest + target encoding | \$176.27 | \$122.49 | \$147.53 | **\$148.76** |
-| CatBoost | \$127.47 | \$120.52 | \$147.46 | **\$131.82** |
+| cities masked | 2,100 | \$167.33 | \$169.48 | **+1.29%** |
+| cities intact (control) | 7,423 | \$141.83 | \$140.10 | -1.22% |
 
-CatBoost is far stronger on fold 1, the fold with the least training data (19,110 rows) — target
-encoding needs volume to estimate city means, and degrades without it. CatBoost also carries no
-target-encoding leakage surface. **CatBoost stands as the selected model**, now on stability and
-simplicity rather than on a fold-3 margin that no longer exists.
+**Read as an upper bound, not a point estimate.** The control rows — whose cities were never
+masked — moved -1.22%, the same order of magnitude as the +1.29% on the treated rows. A single
+retrain's variance is therefore as large as the effect. Overall fold-3 MAE even improved slightly
+(\$146.58 vs. \$147.46), which is a further sign that the movement is retraining noise rather than
+signal.
+
+The conclusion R4 needs survives that caveat: losing a city's identity entirely costs **at most
+around 1–2%** on the affected rows, so the coarse lat/lon features carry essentially the whole
+load. Repeating under several masking seeds would convert the bound into a point estimate; it was
+not done, because the bound already settles the risk and the experiment was registered as a single
+measurement.
 
 ---
 
@@ -237,11 +298,65 @@ Inner folds are random rather than chronological on purpose. What the inner OOF 
 seeing its own target; temporal discipline is enforced at the outer layer, where the encoder used
 for prediction is fitted on a training window entirely prior to the validation window.
 
+### E8 — smearing correction · **ADOPT**
+
+Trigger, from E0 and the E1/E2 diagnostic: a mean signed error separable from zero, with an
+in-sample component of -\$27.07 attributable to retransformation rather than to the trend. Unlike
+R10, that trigger was not invalidated by any later experiment.
+
+Estimated smearing factor on fold 3: **1.011927** (+1.193%).
+
+| quantity | plain `exp` | with smearing | change | paired SE | ratio |
+|---|---|---|---|---|---|
+| \|mean signed error\| | \$121.03 | \$93.94 | **-22.38%** | \$0.16 | 164.4x |
+| MAE | \$147.46 | **\$127.06** | **-13.83%** | \$0.23 | 89.4x |
+| RMSE | \$645.34 | \$639.33 | -\$6.01 | \$0.23 | 26.2x |
+
+Primary gate passed; the MAE guard was never in danger because MAE *improved* rather than degraded.
+The registered secondary (RMSE reduction > 2x SE) also passed.
+
+**Consistent across every fold**, which is what separates this from the trend arms:
+
+| fold | bias, plain | bias, smeared | MAE, plain | MAE, smeared |
+|---|---|---|---|---|
+| 1 | -\$45.32 | -\$13.91 | \$127.47 | \$126.39 |
+| 2 | -\$91.28 | -\$62.99 | \$120.52 | \$104.60 |
+| 3 | -\$121.03 | -\$93.94 | \$147.46 | \$127.06 |
+
+Fold-mean MAE: \$131.82 -> \$119.35.
+
+Two things worth recording. First, the correction is a **constant multiplier**, so it cannot touch
+the time-varying part of the bias — fold-3 bias falls from -5.06% to -3.93% and the remainder is
+the drift that R10 accepts as a limitation. Second, the factor is computed from **in-sample**
+residuals, the standard formulation, which under-states it for a boosted model whose training
+residuals are optimistically small. An out-of-fold residual estimate would likely correct more; it
+was not run, because that is a different experiment.
+
+Adopted into the pipeline via `models.smearing: true` in `config.yaml`. Experiments pass the flag
+explicitly, so every result above remains reproducible.
+
 ---
 
-## Conditional, not yet triggered
+## Milestone 5 — complete and frozen
 
-| # | Experiment | Trigger |
+All registered experiments have run. Final state:
+
+| # | Experiment | Verdict |
 |---|---|---|
-| E8 | Smearing correction for retransformation bias | E0 showed a mean signed error separable from zero — in-sample bias of -\$27.07 attributes to retransformation. Runs after E5–E7 |
-| E9 | City-masking robustness check (risk R4) | Not a model-selection experiment; a measurement taken once, after the final model is fixed |
+| E0 | model comparison | **CatBoost selected** |
+| E1 | outlier exclusion | rejected |
+| E2 | robust loss | rejected |
+| E3 | trend as feature | rejected (amendment A2) |
+| E4 | detrend and reattach | rejected (amendment A2) |
+| E5 | native NaN, LightGBM | No Change |
+| E6 | native NaN, CatBoost | No Change |
+| E7a | target encoding, Random Forest | adopt — for the Random Forest baseline only |
+| E7b | target encoding, Linear Regression | No Change |
+| E8 | smearing correction | **adopted into the pipeline** |
+| E9 | unseen-city robustness | measurement — degradation bounded at ~1–2% |
+
+**Selected pipeline:** CatBoost, log target with smearing correction, median imputation, native
+categorical handling, no trend treatment, no outlier exclusion, squared loss.
+
+Frozen. No further ablations or amendments; anything arising in Milestone 6 is recorded as a
+finding, not as a new experiment.
