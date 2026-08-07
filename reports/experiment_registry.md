@@ -31,8 +31,9 @@ disappointing number.
 |---|---|
 | Single variable | model family |
 | Hypothesis | gradient boosting beats the linear and bagging baselines |
-| Acceptance | fold-3 MAE difference > 2x paired SE |
-| Result | CatBoost \$147.46 < LightGBM \$165.91 < Random Forest \$171.33 < Linear \$434.23. All six pairs separable; the narrowest (forest vs. lightgbm, \$5.43, 4.75x SE) is statistically real but practically marginal at 3.2% |
+| Acceptance | fold-3 MAE difference > 2x paired SE. **Note:** E0 ran before the dual standard in the standing rules was adopted, so it was judged on the statistical gate alone |
+| Result | CatBoost \$147.46 < LightGBM \$165.91 < Random Forest \$171.33 < Linear \$434.23 |
+| Correction from the audit | The original wording said "all six pairs separable". Under the **standing dual standard** that is wrong: forest vs. lightgbm is \$5.43, 4.75x SE but only **3.2% relative**, so it fails the practical gate and the honest verdict is **not separable**. The other five pairs clear both gates. No conclusion changes — CatBoost leads both by 11–16% — but the claim is corrected |
 | Note | RMSE separates the leaders by only 1.1–1.9% against 11–16% for MAE — 96.3% of squared error comes from 1.51% of rows |
 
 ### E1 — outlier policy, training-set exclusion · **rejected**

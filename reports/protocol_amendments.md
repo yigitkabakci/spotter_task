@@ -136,4 +136,12 @@ of decision they are being used for.
 R10 stays open as an **accepted limitation**, not a solved problem. The drift is real and measured;
 no treatment was robust enough to justify inclusion. December predictions may still be biased low.
 
-### Provisional decision until the re-run
+---
+
+## Note on numbering
+
+There is no A3. One was proposed after E7a — to reopen model selection once Random Forest with
+target encoding proved indistinguishable from CatBoost on fold 3 — and withdrawn before it was
+written, on the grounds that E7 was pre-registered as an explanatory ablation and does not carry
+selection authority. The withdrawal is recorded here so the gap in numbering is not read as a
+missing document.

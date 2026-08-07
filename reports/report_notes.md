@@ -8,6 +8,55 @@ arise; the N1–N21 findings below are settled unless a model result contradicts
 
 ---
 
+## How every claim in the report must be labelled
+
+Four categories. Each finding carries one, next to the finding itself rather than in a section at
+the end, so the distinction cannot quietly disappear during assembly.
+
+| label | what it covers | epistemic weight |
+|---|---|---|
+| **Pre-specified** | Decisions made against criteria fixed before the result existed: the Milestone 3 split, the Milestone 4 pipeline, and experiments E0, E1/E2, E5/E6, E7a/E7b, E8 | Strongest. The criteria could not have been chosen to fit the answer |
+| **Protocol amendment** | A1 and A2 only, each with its trigger stated. There is no A3 — one was proposed after E7a and withdrawn before being written | Weaker than pre-specified. Documented deviation, not a silent change |
+| **Exploratory / descriptive** | All of Milestone 6, the E9 measurement, and the EDA itself | Describes; does not decide. No thresholds, so no false-positive decisions |
+| **Limitation** | The seven items below | Stated, not solved |
+
+## Limitations — must appear in the final report
+
+These came out of the Milestone 5 protocol audit. They are recorded here so they are carried into
+the report rather than quietly fixed, worked around, or forgotten. None invalidates a conclusion;
+together they define how much weight the conclusions can bear.
+
+1. **Amendment A2 rests on a post-hoc analysis.** The six-origin backtest that overturned the
+   pre-registered trend decision was chosen *after* the E3/E4 result looked suspicious. It is not
+   circular — the backtest measures level-prediction accuracy on the residual series, independent
+   of the MAE it overrides — but it was not pre-registered. Two mitigations worth stating: the
+   trigger was a contradiction visible inside the pre-registered output itself, and the direction is
+   conservative, rejecting a treatment that *improved* the headline metric. Exposure: 0.7–1.6% of
+   the December level.
+2. **The backtest's residual definition contains a look-ahead.** The structural residual it
+   extrapolates was defined with power-law and regression coefficients fitted over the *whole*
+   training period, so each origin extrapolates a series partly defined by months after it. The
+   coefficients are estimated on 46,659 rows and the EDA found them stable over time, so the
+   distortion is judged small — but that is an assessment, not a measurement.
+3. **E0–E4 have weaker archival pre-registration than E5–E9.** The experiment registry file was
+   created before E5. The E0–E4 designs and criteria were stated in advance in the working record,
+   but were written into a durable artifact only after their results existed. E1–E4 also lack
+   explicit acceptance rows. No conclusion depends on this — those arms were rejected for being
+   worse, not by a marginal threshold — but the archival status differs and should be stated.
+4. **Every decision rests on a single decisive fold** of roughly 9,500 rows. Folds 1 and 2 are
+   stability evidence, not second opinions. A different two-month window could rank close
+   alternatives differently, as E1/E2's fold-dependent reversal showed directly.
+5. **No hyperparameter tuning.** The model comparison used equal-budget library-style defaults with
+   a shared estimator count and no early stopping, deliberately, so that algorithm capacity was not
+   confounded with tuning effort. The consequence is that the selection is conditional: a tuned
+   LightGBM or Random Forest might rank differently.
+6. **Ablation scope is model-specific.** Every experiment after E0 ran on CatBoost alone (E7 aside,
+   which ran on Random Forest and Linear Regression by design). None of those conclusions
+   generalises to the other candidates without being measured there.
+7. **The E9 cold-start figure is an upper bound, not a point estimate.** Masked-city rows degraded
+   by 1.29% while the untouched control rows moved -1.22% — a single retrain's variance is the same
+   size as the effect. The honest claim is "at most about 1–2%", not "1.29%".
+
 ## Planned report structure
 
 1. Problem framing and what the model is for
@@ -377,6 +426,99 @@ its relationship to price inverts and then disappears entirely. PSI and KS compa
 not relationships, so a drift dashboard would have waved it straight through. What caught it was
 measuring the feature's relationship to the *other features* — the regime fingerprint in N14 — which
 is a different kind of monitoring than the usual one.
+
+## N23 — Almost all of the error is the injected population *(exploratory / descriptive)*
+
+The strongest single table in the report. On fold 3, using the selected pipeline:
+
+| population | rows | share | MAE | RMSE | share of squared error |
+|---|---|---|---|---|---|
+| injected noise | 144 | 1.51% | \$3,750.07 | \$5,135.05 | **97.55%** |
+| clean | 9,379 | 98.49% | **\$71.43** | **\$100.83** | 2.45% |
+
+And the largest errors are *entirely* that population — of the 10, 25 and 50 worst predictions,
+**100% are injected-noise rows** in every case. Not one genuine mispricing appears among them.
+
+Two consequences worth stating plainly. The headline MAE of \$127.06 and RMSE of \$639.33 are
+dominated by rows no model could price; on everything else the model is at \$71 MAE and \$101 RMSE.
+And the irreducible-floor claim made in N7 is no longer an inference from the data's structure — it
+is a direct observation about where this model's error actually sits.
+
+## N24 — The remaining bias is a uniform level shift, not a weakness anywhere *(exploratory / descriptive)*
+
+Bias as a percentage of the mean rate, by segment on fold 3:
+
+| dimension | range across segments |
+|---|---|
+| distance (6 buckets) | -2.79% to -4.52% |
+| equipment (3) | -3.48% to -4.04% |
+| weight (4 quartiles) | -3.87% to -4.03% |
+| market_index (4 quartiles) | -3.45% to -4.52% |
+
+Calibration says the same thing from the other direction: the ratio of actual to predicted is
+1.03–1.05 across **all ten** prediction deciles, with no drift at the top of the range.
+
+So after the smearing correction, what remains is a flat ~4% under-prediction that applies to
+everything equally — which is exactly the signature of the R10 drift and not of a model that is bad
+at some particular kind of load. The time profile inside the fold agrees: September -3.35%,
+October -4.48%.
+
+**For the report:** this is the evidence that R10 is a level problem, correctly left as an accepted
+limitation rather than patched per-segment.
+
+## N25 — The log-target decision holds up on the fitted model *(exploratory / descriptive)*
+
+Decision C1 rested on the raw data showing constant relative error. The fitted model reproduces it:
+
+| distance bucket | sd of log residual | sd of dollar error |
+|---|---|---|
+| 0–250 | 0.14 | \$105 |
+| 250–500 | 0.18 | \$269 |
+| 500–1,000 | 0.16 | \$366 |
+| 1,000–1,500 | 0.16 | \$690 |
+| 1,500–2,500 | 0.16 | \$980 |
+| 2,500–3,500 | 0.11 | \$818 |
+
+Relative error is flat while absolute error grows nine-fold. A modelling decision made from the raw
+data, confirmed after the fact on the model itself.
+
+## N26 — The model learned the structure the EDA documented *(exploratory / descriptive)*
+
+The most persuasive explainability result available, because the EDA measured these effects from
+the data *before any model existed*. SHAP contributions from the final model, converted from log
+space to percentage effects:
+
+| effect | EDA measured | model learned | difference |
+|---|---|---|---|
+| Flatbed premium over Dry Van | 8.30% | 8.25% | -0.05pp |
+| Reefer premium over Dry Van | 13.00% | 12.41% | -0.59pp |
+| weight, lightest to heaviest decile | 7.60% | 7.79% | +0.19pp |
+| market_index, lowest to highest decile | 6.40% | 6.50% | +0.10pp |
+| quarter-end lift | 1.98% | 2.28% | +0.30pp |
+| origin city spread | 6.40% | 6.47% | +0.07pp |
+
+All six within 0.6 percentage points. The model is not fitting something incidental; it recovered
+the documented price structure.
+
+**The city result needed a correction, and the correction is itself the finding.** Measured against
+the `pickup` categorical alone, the model appeared to have learned almost nothing about cities
+(0.83% against 6.40%). It had — through **latitude**: `pickup_lat` carries roughly eight times the
+mean |SHAP| of `pickup` itself. Once origin-side contributions are summed the match is near-exact.
+
+That is the mechanism behind the R4 mitigation, observed directly rather than inferred: the model
+prices a city by where it is, not by which city it is, which is precisely why an unseen city still
+gets a sensible price and why E9 found the cold-start cost bounded at 1–2%.
+
+## N27 — Only one input shapes the December curve *(exploratory / descriptive)*
+
+The scenario fixes route, equipment and weight, so the curve is pure date effect. Of the fourteen
+features, exactly **one input varies across the 31 days: `market_index`**. `quarter_end` is `True`
+for every December day and contributes a constant +1.4% level; everything else is fixed.
+
+A measurement caveat worth carrying: several constant features show non-zero SHAP spread across the
+days. That is SHAP attributing interactions, not independent variation — a feature whose own value
+never changes cannot shape the curve. The `input_varies` column in `reports/explainability.md`
+makes the distinction explicit, after a first version of this analysis conflated the two.
 
 ---
 
